@@ -10,13 +10,24 @@ export interface DetectedImportResult {
 }
 
 /**
+ * Normaliza un encabezado de columna eliminando tildes/diacríticos y caracteres no alfanuméricos.
+ */
+function normalizeHeaderKey(header: string): string {
+  return header
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/**
  * Normaliza nombres o códigos de idioma a código de 2/3 letras estándar (EN, ES, FR, etc.).
  */
 export function normalizeLanguageCode(lang?: string | null): string {
   if (!lang) return 'EN';
   const clean = lang.trim().toLowerCase();
   if (clean === 'en' || clean === 'english' || clean === 'inglés' || clean === 'ingles') return 'EN';
-  if (clean === 'es' || clean === 'spanish' || clean === 'español' || clean === 'espanol') return 'ES';
+  if (clean === 'es' || clean === 'sp' || clean === 'spanish' || clean === 'español' || clean === 'espanol') return 'ES';
   if (clean === 'fr' || clean === 'french' || clean === 'francés' || clean === 'frances') return 'FR';
   if (clean === 'de' || clean === 'german' || clean === 'alemán' || clean === 'aleman') return 'DE';
   if (clean === 'it' || clean === 'italian' || clean === 'italiano') return 'IT';
@@ -52,7 +63,7 @@ export function parseFoilValue(v: string | undefined): boolean {
  */
 export function detectSourceAppFromHeaders(headerMap: Map<string, number>): string {
   const has = (...keys: string[]) =>
-    keys.some((k) => headerMap.has(k.toLowerCase().replace(/[^a-z0-9]/g, '')));
+    keys.some((k) => headerMap.has(normalizeHeaderKey(k)));
 
   if (has('manaboxid') || (has('scryfallid') && (has('bindername') || has('purchaseprice')))) {
     return 'ManaBox';
@@ -289,29 +300,58 @@ export function parseCardsFromCsvWithMetadata(csvStr: string): { cards: CreateCa
   const headerMap = new Map<string, number>();
 
   for (let idx = 0; idx < rawHeaders.length; idx++) {
-    const h = rawHeaders[idx]!.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const h = normalizeHeaderKey(rawHeaders[idx]!);
     headerMap.set(h, idx);
   }
 
   const findIdx = (...candidates: string[]): number => {
     for (const c of candidates) {
-      const norm = c.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const norm = normalizeHeaderKey(c);
       const found = headerMap.get(norm);
       if (found !== undefined) return found;
     }
     return -1;
   };
 
-  const titleIdx = findIdx('title', 'name', 'nombre', 'carta', 'card', 'cardname', 'productname', 'simplename');
+  const titleIdx = findIdx(
+    'title',
+    'name',
+    'nombre',
+    'nombrecartaes',
+    'nombrecarta',
+    'nombrees',
+    'carta',
+    'card',
+    'cardname',
+    'productname',
+    'simplename',
+    'nombrecartaen'
+  );
   if (titleIdx === -1) {
     throw new ValidationError('El CSV debe incluir una columna con el nombre de la carta (name, title, card name o nombre).');
   }
 
   const sourceApp = detectSourceAppFromHeaders(headerMap);
 
-  const nameEnIdx = findIdx('nameen', 'name_en', 'englishname', 'nombreen', 'original_name', 'english_name');
-  const editionIdx = findIdx('edition', 'set', 'edicion', 'setname', 'expansion', 'expansionname');
-  const editionCodeIdx = findIdx('editioncode', 'edition_code', 'setcode', 'code', 'codigo', 'set_code');
+  const nameEnIdx = findIdx(
+    'nameen',
+    'name_en',
+    'englishname',
+    'nombreen',
+    'nombrecartaen',
+    'nombreingles',
+    'cardnameen',
+    'original_name',
+    'english_name'
+  );
+  const editionIdx = findIdx('nombreedicion', 'edition', 'set', 'edicion', 'setname', 'expansion', 'expansionname');
+  let editionCodeIdx = findIdx('editioncode', 'edition_code', 'setcode', 'code', 'codigo', 'set_code');
+  if (editionCodeIdx === -1) {
+    const fallbackCodeIdx = findIdx('edicion', 'edition', 'set');
+    if (fallbackCodeIdx !== -1 && fallbackCodeIdx !== editionIdx) {
+      editionCodeIdx = fallbackCodeIdx;
+    }
+  }
   const langIdx = findIdx('language', 'lang', 'idioma');
   const qtyIdx = findIdx('quantity', 'qty', 'cantidad', 'copias', 'count', 'amount');
   const currentPriceIdx = findIdx(
@@ -332,6 +372,9 @@ export function parseCardsFromCsvWithMetadata(csvStr: string): { cards: CreateCa
     'preciocompra',
     'compra',
     'coste',
+    'unitario',
+    'preciounitario',
+    'costeunitario',
     'purchaseprice',
     'purchase_price',
     'boughtprice',
@@ -344,7 +387,21 @@ export function parseCardsFromCsvWithMetadata(csvStr: string): { cards: CreateCa
   const conditionIdx = findIdx('condition', 'estado', 'cond');
   const imageUrlIdx = findIdx('imageurl', 'image_url', 'imagen', 'portada');
   const scryfallIdIdx = findIdx('scryfallid', 'scryfall_id', 'id_scryfall');
-  const collectionIdx = findIdx('collection', 'coleccion', 'carpeta', 'binder', 'folder', 'bindername', 'foldername', 'tags', 'category');
+  const collectionIdx = findIdx(
+    'collection',
+    'coleccion',
+    'carpeta',
+    'archivador',
+    'mazo',
+    'deck',
+    'deckname',
+    'binder',
+    'folder',
+    'bindername',
+    'foldername',
+    'tags',
+    'category'
+  );
   const lastSyncIdx = findIdx('lastpricesyncdate', 'last_sync', 'fechasincro');
 
   // Detección de columnas específicas de cotizaciones multi-mercado / tiendas
@@ -352,11 +409,14 @@ export function parseCardsFromCsvWithMetadata(csvStr: string): { cards: CreateCa
     'cardmarket',
     'cardmarketprice',
     'cardmarket_price',
+    'cardmarketunitario',
+    'cardmarketunit',
     'cardmarket_trend',
     'cardmarketeur',
     'mkm',
     'mkmprice',
     'mkm_price',
+    'mkmunitario',
     'cm_price'
   );
   const tcgplayerIdx = findIdx(
@@ -399,13 +459,16 @@ export function parseCardsFromCsvWithMetadata(csvStr: string): { cards: CreateCa
 
   const result: CreateCardInput[] = [];
 
+  const cleanCell = (v: string | undefined): string =>
+    (v ?? '').replace(/[\r\n]+/g, ' ').trim();
+
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r]!;
-    const title = (row[titleIdx] ?? '').trim();
+    const title = cleanCell(row[titleIdx]);
     if (!title) continue;
 
-    let edition = editionIdx !== -1 && row[editionIdx]?.trim() ? row[editionIdx]!.trim() : 'General';
-    let editionCode = editionCodeIdx !== -1 && row[editionCodeIdx]?.trim() ? row[editionCodeIdx]!.trim().toUpperCase() : undefined;
+    let edition = editionIdx !== -1 && cleanCell(row[editionIdx]) ? cleanCell(row[editionIdx]) : 'General';
+    let editionCode = editionCodeIdx !== -1 && cleanCell(row[editionCodeIdx]) ? cleanCell(row[editionCodeIdx]).toUpperCase() : undefined;
     const language = normalizeLanguageCode(langIdx !== -1 ? row[langIdx] : 'EN');
     const quantity = qtyIdx !== -1 ? Math.max(1, parseInt(row[qtyIdx] ?? '1', 10) || 1) : 1;
 
@@ -434,22 +497,22 @@ export function parseCardsFromCsvWithMetadata(csvStr: string): { cards: CreateCa
     const condition = normalizeCardCondition(conditionIdx !== -1 ? row[conditionIdx] : 'NM');
     let imageUrl = imageUrlIdx !== -1 && row[imageUrlIdx]?.trim() ? row[imageUrlIdx]!.trim() : undefined;
     const scryfallId = scryfallIdIdx !== -1 && row[scryfallIdIdx]?.trim() ? row[scryfallIdIdx]!.trim() : undefined;
-    const rawCol = collectionIdx !== -1 && row[collectionIdx]?.trim() ? row[collectionIdx]!.trim() : undefined;
+    const rawCol = collectionIdx !== -1 && cleanCell(row[collectionIdx]) ? cleanCell(row[collectionIdx]) : undefined;
     const collections = getCardCollections({ collection: rawCol });
-    const lastPriceSyncDate = lastSyncIdx !== -1 && row[lastSyncIdx]?.trim() ? row[lastSyncIdx]!.trim() : undefined;
+    const lastPriceSyncDate = lastSyncIdx !== -1 && cleanCell(row[lastSyncIdx]) ? cleanCell(row[lastSyncIdx]) : undefined;
 
     // Resolución cruzada de códigos y nombres de sets MTG
-    if (editionCode && (!edition || edition === 'General' || edition === editionCode)) {
+    if (editionCode && (!edition || edition === 'General' || edition.toUpperCase() === editionCode)) {
       const found = findMtgSetByCode(editionCode);
       if (found) edition = found.name;
     } else if (edition && !editionCode) {
-      // Si la columna de edición contiene directamente un código corto (ej. "2ED")
-      if (edition.length >= 3 && edition.length <= 4 && edition === edition.toUpperCase()) {
-        const found = findMtgSetByCode(edition);
+      // Si la columna de edición contiene directamente un código corto (ej. "2ED" o "2ed")
+      if (edition.length >= 3 && edition.length <= 4 && /^[a-z0-9]+$/i.test(edition)) {
+        const found = findMtgSetByCode(edition.toUpperCase());
         if (found) {
           editionCode = found.code;
           edition = found.name;
-        } else {
+        } else if (edition === edition.toUpperCase()) {
           editionCode = edition;
         }
       } else {
@@ -463,8 +526,8 @@ export function parseCardsFromCsvWithMetadata(csvStr: string): { cards: CreateCa
       imageUrl = `https://cards.scryfall.io/normal/front/${scryfallId.charAt(0)}/${scryfallId.charAt(1)}/${scryfallId}.jpg`;
     }
 
-    const nameEn = nameEnIdx !== -1 && row[nameEnIdx]?.trim()
-      ? row[nameEnIdx]!.trim()
+    const nameEn = nameEnIdx !== -1 && cleanCell(row[nameEnIdx])
+      ? cleanCell(row[nameEnIdx])
       : (language === 'EN' ? title : undefined);
 
     result.push({

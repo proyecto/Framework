@@ -333,5 +333,53 @@ describe('MintMox Import / Export module', () => {
     expect(multiChart.availableMarkets[2]?.currentPrice).toBe(699.99);
     expect(multiChart.availableMarkets[3]?.currentPrice).toBe(635);
   });
+
+  it('imports accented Spanish Google Sheets CSVs natively (Nombre Carta (ES/EN), Edición, Unitario, Cardmarket Unitario, sp->ES)', () => {
+    const csv = [
+      'ID Único,Nombre Carta (ES),Nombre Carta (EN),Edición,Language,Nombre Edición,Mazo,Estado,Cantidad,Unitario,Precio,Cardmarket Unitario',
+      'CARD-00001,Ángel de Serra,Serra Angel,2ed,en,Unlimited Edition,,PL,1,27.99 €,27.99 €,55.67 €',
+      'CARD-00038,Impuesto sobre las tierras,Land Tax,4ed,sp,Fourth Edition,Old School,GD,2,13.00 €,26.00 €,17.10 €',
+      'CARD-00108,Corazón de Yavimaya,"Heart of Yavimaya\r",all,en,Alliances,,GD,1,0.00 €,0.00 €,1.77 €'
+    ].join('\n');
+
+    const result = detectAndParseCards(csv);
+    expect(result.format).toBe('csv');
+    expect(result.cards).toHaveLength(3);
+
+    expect(result.cards[0]).toMatchObject({
+      title: 'Ángel de Serra',
+      nameEn: 'Serra Angel',
+      edition: 'Unlimited Edition',
+      editionCode: '2ED',
+      language: 'EN',
+      quantity: 1,
+      buyPrice: 27.99,
+      currentPrice: 55.67,
+      condition: 'PL',
+      collection: 'Principal'
+    });
+    expect(result.cards[0]?.marketPrices?.cardmarket).toBe(55.67);
+
+    expect(result.cards[1]).toMatchObject({
+      title: 'Impuesto sobre las tierras',
+      nameEn: 'Land Tax',
+      edition: 'Fourth Edition',
+      editionCode: '4ED',
+      language: 'ES',
+      quantity: 2,
+      buyPrice: 13,
+      currentPrice: 17.1,
+      collection: 'Old School'
+    });
+
+    expect(result.cards[2]).toMatchObject({
+      title: 'Corazón de Yavimaya',
+      nameEn: 'Heart of Yavimaya',
+      edition: 'Alliances',
+      editionCode: 'ALL',
+      currentPrice: 1.77,
+      buyPrice: 0
+    });
+  });
 });
 
