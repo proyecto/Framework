@@ -13,9 +13,9 @@
     },
     "android": {
       "package": "com.rafaelruiz.mintmox",
-      "versionCode": 26111411,
+      "versionCode": 26111412,
       "splash": {
-        "image": "./assets/splash.png",
+        "image": "./assets/mintmox-logo.png",
         "resizeMode": "contain",
         "backgroundColor": "#1D2023"
       },
@@ -32,6 +32,19 @@
       "bundler": "metro"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/mintmox-logo.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#1D2023",
+          "dark": {
+            "image": "./assets/mintmox-logo.png",
+            "backgroundColor": "#1D2023"
+          }
+        }
+      ],
       "expo-sqlite",
       "expo-font"
     ],

@@ -1,4 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Text, View } from 'react-native';
 import {
@@ -28,6 +29,8 @@ const WEB_FALLBACK_METRICS = {
 };
 
 const MINTMOX_LOGO = require('./assets/mintmox-logo.png');
+
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const THEME_STORAGE_KEY = 'mintmox_theme_preference';
 const LANGUAGE_STORAGE_KEY = 'mintmox_language_preference';
@@ -122,35 +125,44 @@ export default function App() {
     };
   }, [controller]);
 
+  useEffect(() => {
+    if (fontsReady) {
+      void SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsReady]);
+
   if (!fontsReady) {
-    return (
-      <SafeAreaProvider initialMetrics={initialWindowMetrics ?? WEB_FALLBACK_METRICS}>
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: '#1D2023',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 16
-          }}
-        >
-          <Image
-            source={MINTMOX_LOGO}
-            style={{ width: 140, height: 140, resizeMode: 'contain' }}
-          />
-          <ActivityIndicator size="small" color="#10B981" />
-          <Text
+    if (Platform.OS === 'web') {
+      return (
+        <SafeAreaProvider initialMetrics={initialWindowMetrics ?? WEB_FALLBACK_METRICS}>
+          <View
             style={{
-              color: '#9CA3AF',
-              fontSize: 14,
-              letterSpacing: 0.5
+              flex: 1,
+              backgroundColor: '#1D2023',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 16
             }}
           >
-            Iniciando MintMox...
-          </Text>
-        </View>
-      </SafeAreaProvider>
-    );
+            <Image
+              source={MINTMOX_LOGO}
+              style={{ width: 140, height: 140, resizeMode: 'contain' }}
+            />
+            <ActivityIndicator size="small" color="#10B981" />
+            <Text
+              style={{
+                color: '#9CA3AF',
+                fontSize: 14,
+                letterSpacing: 0.5
+              }}
+            >
+              Iniciando MintMox...
+            </Text>
+          </View>
+        </SafeAreaProvider>
+      );
+    }
+    return null;
   }
 
   return (

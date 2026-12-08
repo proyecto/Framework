@@ -25,6 +25,7 @@
     "@framework/ui": "workspace:",
     "expo": "catalog:",
     "expo-font": "catalog:",
+    "expo-splash-screen": "~58.0.14",
     "expo-sqlite": "catalog:",
     "expo-status-bar": "catalog:",
     "react": "catalog:",
